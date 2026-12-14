@@ -115,3 +115,16 @@ not appeared yet; unknown codes fall back to category `other` (default colour).
    selectors/steps in `auth.py::_do_keycloak_login`.
 3. `fetch_timetable.py --login` opens a visible browser to log in by hand and save
    the session; it is the escape hatch while the automatic path is being fixed.
+
+## Absences ("Mes absences")
+
+- View: `/#/mainContent/menuEntry/250` (`config.ABSENCES_PAGE`).
+- The SPA POSTs a large self-built query to
+  `/api/menuEntries/250/searchResult?size=30&page=1&sort=id`. Rather than
+  rebuild that body, `fetch_timetable.fetch_absences()` opens the page and
+  captures the response, rewriting `size=30` to `size=500` on the way out.
+- Response: `content.columns` (field definitions) + `content.lines` (positional
+  rows). `internalMainEntityId` is the absence id; the `intervention` column
+  expands to two cells (`startDateTime`, `endDateTime`); `pedagogicalUnit`,
+  `absenceReason`, `attendanceStatus` are `{en, fr}` captions. Parsed by
+  `absences.parse_search_result()` by field name, not position (observed Nov 2026).

@@ -21,7 +21,9 @@ import sys
 
 from playwright.sync_api import sync_playwright
 
+import absences
 import config
+import grades
 from auth import PLANNING_PAGE, OfflineError, _dump, _is_offline, authenticated_page
 from notify import notify
 
@@ -70,7 +72,12 @@ def _grab_api_token(page) -> str:
 
     page.on("request", on_request)
     for attempt in range(3):
-        page.goto(PLANNING_PAGE, wait_until="domcontentloaded")
+        # Going to the URL we're already on is a no-op for a hash route (no
+        # API call fires), so reload in that case.
+        if page.url == PLANNING_PAGE:
+            page.reload(wait_until="domcontentloaded")
+        else:
+            page.goto(PLANNING_PAGE, wait_until="domcontentloaded")
         for _ in range(30):
             page.wait_for_timeout(500)
             if token:
@@ -82,6 +89,47 @@ def _grab_api_token(page) -> str:
         _dump(page, "no-api-token")
         sys.exit("Could not capture an API token from the planning page.")
     return token["v"]
+
+
+def _fetch_table(page, url: str, dump, label: str, parse) -> None:
+    """Open an Auriga list page and keep the table the SPA loads for it. The
+    SPA builds the (large) search request itself; we only bump its page size
+    so nothing hides on a page 2. Never fails the run: on any problem the old
+    dump is removed, and the banner says this table wasn't checked."""
+    dump.unlink(missing_ok=True)
+
+    def bigger_page(route):
+        route.continue_(url=route.request.url.replace("size=30", "size=500"))
+
+    pattern = "**/api/menuEntries/*/searchResult?*"
+    try:
+        page.route(pattern, bigger_page)
+        with page.expect_response(
+            lambda r: "/searchResult?" in r.url and r.request.method == "POST", timeout=30_000
+        ) as resp_info:
+            page.goto(url, wait_until="domcontentloaded")
+        resp = resp_info.value
+        if not resp.ok:
+            raise RuntimeError(f"HTTP {resp.status}")
+        rows = parse(resp.json())
+        dump.write_text(json.dumps(rows, indent=2, ensure_ascii=False))
+        print(f"  {label}: {len(rows)}")
+    except Exception as e:  # noqa: BLE001
+        if _is_offline(e):
+            raise
+        print(f"  {label}: could not read ({type(e).__name__}: {e})")
+    finally:
+        page.unroute(pattern)
+
+
+def fetch_absences(page) -> None:
+    _fetch_table(page, config.ABSENCES_PAGE, config.ABSENCES_DUMP, "absences",
+                 absences.parse_search_result)
+
+
+def fetch_grades(page) -> None:
+    _fetch_table(page, config.GRADES_PAGE, config.GRADES_DUMP, "grades",
+                 grades.parse_search_result)
 
 
 def fetch() -> None:
@@ -98,6 +146,8 @@ def fetch() -> None:
                 n = len(data) if isinstance(data, list) else "?"
                 print(f"  {start} .. {end}: {n} items")
                 combined.append({"startDate": str(start), "endDate": str(end), "data": data})
+            fetch_absences(page)
+            fetch_grades(page)
     except (SystemExit, OfflineError):
         raise
     except Exception as e:

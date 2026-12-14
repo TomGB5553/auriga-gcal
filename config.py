@@ -34,6 +34,16 @@ NOTICE_WINDOW_DAYS = 14
 ODD_BLOCK_MAX_GAP_MIN = 15
 ANOMALY_SEEN_FILE = HERE / "anomalies_seen.json"  # pairs already alerted (git-ignored)
 
+# "Mes absences" table, checked on every real refresh (see absences.py).
+ABSENCES_PAGE = AURIGA_BASE + "/#/mainContent/menuEntry/250"
+ABSENCES_DUMP = HERE / "raw_absences.json"         # this run's absences (git-ignored)
+ABSENCES_SEEN_FILE = HERE / "absences_seen.json"  # ids already reported (git-ignored)
+
+# "Mes notes intermédiaires" table, checked on every real refresh (see grades.py).
+GRADES_PAGE = AURIGA_BASE + "/#/mainContent/menuEntry/1018"
+GRADES_DUMP = HERE / "raw_grades.json"            # this run's grades (git-ignored)
+GRADES_SEEN_FILE = HERE / "grades_seen.json"      # id -> mark already reported (git-ignored)
+
 # --- Google ---
 GOOGLE_CREDENTIALS = HERE / "credentials.json"  # OAuth client, downloaded from Google
 GOOGLE_TOKEN = HERE / "token.json"              # saved after first sign-in

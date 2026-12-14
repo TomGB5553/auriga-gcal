@@ -15,3 +15,7 @@ storage_state.bak
 login-fail-*.png
 last_success.txt
 anomalies_seen.json
+raw_absences.json
+absences_seen.json
+raw_grades.json
+grades_seen.json

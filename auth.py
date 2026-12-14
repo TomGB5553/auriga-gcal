@@ -86,6 +86,11 @@ def _do_keycloak_login(page: Page) -> None:
 
     # Keycloak page: choose the ISAE-SUPAERO identity provider rather than the
     # local email/password form. (Skip if we're already on the CAS page.)
+    if "#/login" in page.url:
+        try:  # SPA's own login route: wait for its hop to Keycloak
+            page.wait_for_url(lambda u: "/auth/realms/" in u or IDP_HOST in u, timeout=20_000)
+        except PWTimeout:
+            _raise_if_chrome_error(page)
     if "auth/realms/" in page.url or "/protocol/openid-connect/" in page.url:
         sso = page.locator(
             "#social-isae-supaero, a[href*='broker'], "
@@ -103,8 +108,17 @@ def _do_keycloak_login(page: Page) -> None:
                 "layout changed. Run `python fetch_timetable.py --login` to log in by hand."
             )
 
-    # Shibboleth IdP (eliot.isae.fr): username/password form.
+    # Shibboleth IdP (eliot.isae.fr): username/password form. If the IdP still
+    # has a live SSO session it skips the form and bounces straight back to
+    # Auriga -- that's a successful login, not a layout change.
     try:
+        page.wait_for_function(
+            "(sel) => document.querySelector(sel) || "
+            "(location.host === 'auriga.isae-supaero.fr' && !location.pathname.includes('/auth/'))",
+            arg=USER_FIELD, timeout=20_000,
+        )
+        if _back_on_auriga(page.url):
+            return
         page.wait_for_selector(USER_FIELD, timeout=20_000)
         page.fill(USER_FIELD, user)
         page.fill(PASS_FIELD, pw)
@@ -199,9 +213,17 @@ def open_authenticated(headless: bool = True):
         if isinstance(last_err, OfflineError) or _is_offline(last_err):
             raise OfflineError(str(last_err))
         raise last_err
-    page.wait_for_timeout(2500)  # let Keycloak-js decide whether to redirect
+    # Let Keycloak-js decide whether to redirect. With an expired session the
+    # SPA passes through its own "#/login" route and reaches Keycloak only
+    # after a variable delay (1-6 s seen), so watch for a while.
+    needs_login = False
+    for _ in range(20):
+        page.wait_for_timeout(500)
+        if "#/login" in page.url or _looks_like_login(page):
+            needs_login = True
+            break
 
-    if _looks_like_login(page):
+    if needs_login:
         _do_keycloak_login(page)
         page.wait_for_timeout(2500)
 

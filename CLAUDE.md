@@ -158,8 +158,9 @@ removed=0` (that's the idempotency check; if it isn't zero something is churning
   file `~/.git-credentials`, and `git credential-osxkeychain erase` — which removes
   only one match, so repeat) and push from a real terminal so the prompt appears.
   Fine-grained tokens default to *no* repo access, a common cause.
-- The owner's global git config uses the plaintext `store` helper; switching to
-  `osxkeychain` was offered but not requested.
+- Git credentials live in the macOS Keychain (global `credential.helper
+  osxkeychain`, switched 2026-11-03); `~/.git-credentials` no longer holds a
+  GitHub token. Pushing works with a classic `repo`-scope token.
 
 ## Working with the owner
 
@@ -173,7 +174,7 @@ removed=0` (that's the idempotency check; if it isn't zero something is churning
 ## Open ideas / loose ends (none required)
 
 - Delete the stale `~/Documents/Apps/auriga-gcal/` copy (contains old secrets).
-- Switch git credentials to the Keychain helper; optionally rewrite history once
+- Optionally rewrite history once
   more to drop the author display name and the four Claude co-author lines.
 - A tiny `status.py` (last success, next checkpoint, last banner).
 - Verify the cancelled-class status code when one appears; extend

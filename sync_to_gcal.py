@@ -21,8 +21,10 @@ from google_auth_oauthlib.flow import InstalledAppFlow
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
 
+import absences
 import anomalies
 import config
+import grades
 import staleness
 from events import load_events
 from notify import notify
@@ -245,6 +247,9 @@ def main() -> None:
         raise
 
     staleness.mark_success()
+    fresh_absences, absence_lines = absence_summary()
+    fresh_grades, grade_lines = grade_summary()
+    extra_lines = grade_lines + absence_lines
 
     if added or changed or removed:
         header = f"added {added} · changed {changed} · removed {removed}"
@@ -252,16 +257,66 @@ def main() -> None:
         lines = [f"{_fmt_when(w)} {sym} {label}" for w, sym, label in notices[:MAX_LINES]]
         if len(notices) > MAX_LINES:
             lines.append(f"+{len(notices) - MAX_LINES} more")
-        notify("Timetable updated", header + "\n" + "\n".join(lines))
+        if notify("Timetable updated", header + "\n" + "\n".join(lines + extra_lines)):
+            absences.mark_seen(fresh_absences)
+            grades.mark_seen(fresh_grades)
     else:
         # A real refresh attempt happened and it's all fine -- confirm that,
         # rather than staying silent (silence is indistinguishable from "the
         # job never ran"). The checkpoints that skip because things are
         # already fresh don't reach this code at all, so this only fires on
         # an actual attempt.
-        notify("Auriga → Calendar OK", f"Checked just now, no changes -- {total} events synced.")
+        if notify("Auriga → Calendar OK",
+                  "\n".join([f"Checked just now, no changes -- {total} events synced."] + extra_lines)):
+            absences.mark_seen(fresh_absences)
+            grades.mark_seen(fresh_grades)
 
     check_oddities()
+
+
+def absence_summary() -> tuple[list[absences.Absence], list[str]]:
+    """New absences since the last banner, plus the banner lines for them
+    ("no new absence" / "2 new absences" + one line each). Like the oddity
+    check, a bug here must never break an otherwise successful sync."""
+    try:
+        current = absences.load()
+        if current is None:
+            return [], ["Absences: not checked this time"]
+        fresh = absences.new_ones(current)
+        for a in fresh:
+            print("NEW ABSENCE:", a.describe())
+        if not fresh:
+            return [], ["No new absence"]
+        MAX_LINES = 3
+        lines = [f"{len(fresh)} new absence{'s' if len(fresh) > 1 else ''}"]
+        lines += [f"! {a.describe()}" for a in fresh[:MAX_LINES]]
+        if len(fresh) > MAX_LINES:
+            lines.append(f"+{len(fresh) - MAX_LINES} more")
+        return fresh, lines
+    except Exception as e:  # noqa: BLE001
+        print(f"absence check failed (ignored): {type(e).__name__}: {e}")
+        return [], ["Absences: check failed"]
+
+
+def grade_summary() -> tuple[list[grades.Grade], list[str]]:
+    """New midterm grades since the last banner, plus the banner lines
+    ("no new grade" / "2 new grades: Course A, Course B"). Never breaks the sync."""
+    try:
+        current = grades.load()
+        if current is None:
+            return [], ["Grades: not checked this time"]
+        fresh = grades.new_ones(current)
+        for g in fresh:
+            print("NEW GRADE:", g.short_name())
+        if not fresh:
+            return [], ["No new grade"]
+        names = ", ".join(g.short_name() for g in fresh[:3])
+        if len(fresh) > 3:
+            names += f" +{len(fresh) - 3} more"
+        return fresh, [f"★ {len(fresh)} new grade{'s' if len(fresh) > 1 else ''}: {names}"]
+    except Exception as e:  # noqa: BLE001
+        print(f"grade check failed (ignored): {type(e).__name__}: {e}")
+        return [], ["Grades: check failed"]
 
 
 def check_oddities() -> None:

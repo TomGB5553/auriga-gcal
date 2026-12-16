@@ -204,14 +204,17 @@ def open_authenticated(headless: bool = True):
             break
         except Exception as e:  # noqa: BLE001 -- inspect then re-raise/translate
             last_err = e
-            if not (_is_offline(e) or isinstance(e, OfflineError)) or attempt == 3:
+            # A page-load timeout right after boot/wake (network or Auriga
+            # still slow) is just as transient as a network error.
+            transient = _is_offline(e) or isinstance(e, (OfflineError, PWTimeout))
+            if not transient or attempt == 3:
                 break
-            time.sleep(15)
+            time.sleep(20)
     if last_err is not None:
         browser.close()
         pw.stop()
-        if isinstance(last_err, OfflineError) or _is_offline(last_err):
-            raise OfflineError(str(last_err))
+        if isinstance(last_err, (OfflineError, PWTimeout)) or _is_offline(last_err):
+            raise OfflineError(f"Auriga unreachable or not responding: {last_err}")
         raise last_err
     # Let Keycloak-js decide whether to redirect. With an expired session the
     # SPA passes through its own "#/login" route and reaches Keycloak only

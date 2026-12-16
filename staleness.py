@@ -25,6 +25,15 @@ def mark_success() -> None:
     config.LAST_SUCCESS_FILE.write_text(dt.datetime.now(dt.timezone.utc).isoformat())
 
 
+def age_hours() -> float | None:
+    """Hours since the last success; None if never / unreadable."""
+    try:
+        ts = dt.datetime.fromisoformat(config.LAST_SUCCESS_FILE.read_text().strip())
+    except (OSError, ValueError):
+        return None
+    return (dt.datetime.now(dt.timezone.utc) - ts).total_seconds() / 3600
+
+
 def age_str() -> str:
     if not config.LAST_SUCCESS_FILE.exists():
         return "never synced"

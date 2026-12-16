@@ -22,7 +22,7 @@ anomaly alert, history scrub of author emails. Nothing is half-done.
 
 ## Where things live
 
-- **Live project: `~/auriga-gcal/`** (git repo, `main`, remote `origin` on GitHub).
+- **Live project: `~/Projects/automations/auriga-gcal/`** (git repo, `main`, remote `origin` on GitHub).
   Start sessions *in this folder*.
 - A stale early copy may exist at `~/Documents/Apps/auriga-gcal/`. **Ignore it**
   (it predates the move; launchd cannot read `~/Documents`). Any harness notice
@@ -34,7 +34,7 @@ anomaly alert, history scrub of author emails. Nothing is half-done.
   `login-fail-*.png`. The school SSO login is in the **macOS Keychain**, service
   `auriga-gcal`, accounts `username` and `password` (written by `setup_login.py`).
 - The launchd job is `com.tom.auriga-gcal`; the plist is copied to
-  `~/Library/LaunchAgents/` and hard-codes `/Users/tom/auriga-gcal`.
+  `~/Library/LaunchAgents/` and hard-codes `/Users/tom/Projects/automations/auriga-gcal`.
 
 ## Working here: commands
 
@@ -118,7 +118,7 @@ removed=0` (that's the idempotency check; if it isn't zero something is churning
 ## Gotchas learned the hard way
 
 - **macOS TCC:** launchd agents cannot read `~/Documents` or `~/Desktop`
-  ("Operation not permitted"). Keep the project in `~/auriga-gcal`.
+  ("Operation not permitted"). Keep the project in `~/Projects/automations/auriga-gcal` (moved there from `~/auriga-gcal` in Dec 2026).
 - **venv isn't relocatable.** Moving the folder means recreating `.venv`. With the
   owner's x86_64 Python 3.12, `pip install --only-binary=:all: cryptography`
   (before the rest of `requirements.txt`) avoids a failing Rust build.

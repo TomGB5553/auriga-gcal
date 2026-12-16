@@ -23,6 +23,8 @@ LAST_SUCCESS_FILE = HERE / "last_success.txt"  # timestamp of the last full sync
 # already succeeded more recently than this, so it settles into ~2 real
 # refreshes/day without needing to know your class schedule.
 REFRESH_STALE_AFTER_HOURS = 10
+# Offline/unresponsive runs are silent, until the calendar is this old.
+WARN_STALE_AFTER_HOURS = 24
 
 # How far ahead to list individual changes in the "Timetable updated" notification.
 NOTICE_WINDOW_DAYS = 14

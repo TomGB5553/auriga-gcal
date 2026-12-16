@@ -8,7 +8,7 @@
     <key>ProgramArguments</key>
     <array>
         <string>/bin/bash</string>
-        <string>/Users/tom/auriga-gcal/run_sync.sh</string>
+        <string>/Users/tom/Projects/automations/auriga-gcal/run_sync.sh</string>
     </array>
 
     <!-- Checkpoints through the day. Each one is a near-no-op if a sync
@@ -26,13 +26,13 @@
         <dict><key>Hour</key><integer>23</integer><key>Minute</key><integer>30</integer></dict>
     </array>
 
-    <!-- if the Mac was asleep at the scheduled time, run once on wake -->
+    <!-- also check at login: slots missed while the Mac was OFF are never run (sleep is covered by launchd); staleness.py makes this free when fresh -->
     <key>RunAtLoad</key>
-    <false/>
+    <true/>
 
     <key>StandardOutPath</key>
-    <string>/Users/tom/auriga-gcal/launchd.log</string>
+    <string>/Users/tom/Projects/automations/auriga-gcal/launchd.log</string>
     <key>StandardErrorPath</key>
-    <string>/Users/tom/auriga-gcal/launchd.log</string>
+    <string>/Users/tom/Projects/automations/auriga-gcal/launchd.log</string>
 </dict>
 </plist>

@@ -23,8 +23,10 @@ from playwright.sync_api import sync_playwright
 
 import absences
 import config
+import staleness
 import grades
-from auth import PLANNING_PAGE, OfflineError, _dump, _is_offline, authenticated_page
+from auth import (PLANNING_PAGE, OfflineError, _do_keycloak_login, _dump, _is_offline,
+                  _looks_like_login, authenticated_page)
 from notify import notify
 
 
@@ -84,6 +86,14 @@ def _grab_api_token(page) -> str:
                 break
         if token:
             break
+        if "#/login" in page.url or _looks_like_login(page):
+            # The saved session died after open_authenticated checked it (the
+            # SPA can take a while to bounce to Keycloak). Log in now; the
+            # next attempt reloads the planning view with a fresh session.
+            print("  session expired late -- logging in")
+            _do_keycloak_login(page)
+            page.wait_for_timeout(2500)
+            page.context.storage_state(path=str(config.STORAGE_STATE))
     page.remove_listener("request", on_request)
     if not token:
         _dump(page, "no-api-token")
@@ -171,6 +181,12 @@ if __name__ == "__main__":
         except OfflineError as e:
             # no connectivity -- not actionable, next scheduled run will catch up
             print(f"offline, skipping this run: {e}")
+            age = staleness.age_hours()
+            if age is None or age > config.WARN_STALE_AFTER_HOURS:
+                # Quiet is right for a blip, not for days without a sync.
+                when = "never" if age is None else f"{age:.0f} h ago"
+                notify("Auriga → Calendar: can't reach Auriga",
+                       f"Last successful sync {when}. Will keep retrying.")
             sys.exit(0)
         except SystemExit as e:
             if e.code not in (0, None):

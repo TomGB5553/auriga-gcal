@@ -112,7 +112,7 @@ that is expected for a personal app.
 ./.venv/bin/python fetch_timetable.py     # logs in headlessly, writes raw_timetable.json
 ./.venv/bin/python sync_to_gcal.py        # opens a browser for the one-time Google sign-in
 
-# 6. Schedule it. The plist hard-codes /Users/tom/auriga-gcal -- edit the paths
+# 6. Schedule it. The plist hard-codes /Users/tom/Projects/automations/auriga-gcal -- edit the paths
 #    (and ideally the Label) for your user first.
 cp com.tom.auriga-gcal.plist ~/Library/LaunchAgents/
 launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.tom.auriga-gcal.plist
